@@ -31,7 +31,9 @@ class GitHubApi(
      */
     fun getIndexAtTree(repo: String, token: String, treeSha: String): String? {
         val tree = JSONObject(exec(token, "GET", "https://api.github.com/repos/$repo/git/trees/$treeSha", null) ?: throw IOException("tree 响应为空"))
-        val entry = tree.optJSONArray("tree")?.let { arr -> (0 until arr.length()).map(arr::getJSONObject).firstOrNull { it.optString("path") == "index.json" }
+        val entry = tree.optJSONArray("tree")?.let { arr ->
+            (0 until arr.length()).map(arr::getJSONObject).firstOrNull { it.optString("path") == "index.json" }
+        }
         val blobSha = entry?.optString("sha")?.takeIf { it.isNotBlank() } ?: return null
         val blob = JSONObject(exec(token, "GET", "https://api.github.com/repos/$repo/git/blobs/$blobSha", null) ?: throw IOException("blob 响应为空"))
         val b64 = blob.optString("content").replace("\n", "")
