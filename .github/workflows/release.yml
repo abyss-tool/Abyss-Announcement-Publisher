@@ -9,6 +9,11 @@ on:
 permissions:
   contents: write
 
+# 同一时刻只允许一次发布（并行自增会撞版本 / 推送被拒）
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   release:
     name: Build & Publish
@@ -27,8 +32,10 @@ jobs:
 
       - name: Skip on release-only commits
         id: gate
+        env:
+          MSG: ${{ github.event.head_commit.message }}
         run: |
-          if [[ "${{ github.event.head_commit.message }}" == *"chore(release)"* ]] || [[ "${{ github.event.head_commit.message }}" == *"[skip release]"* ]]; then
+          if [[ "$MSG" == *"chore(release)"* ]] || [[ "$MSG" == *"[skip release]"* ]]; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
           else
             echo "skip=false" >> "$GITHUB_OUTPUT"

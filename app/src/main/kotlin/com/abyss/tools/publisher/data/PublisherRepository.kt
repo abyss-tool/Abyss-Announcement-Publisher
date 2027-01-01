@@ -20,12 +20,16 @@ class PublisherRepository(private val api: GitHubApi = GitHubApi()) {
         compress: (ByteArray) -> ByteArray = { it },
         onProgress: (String) -> Unit = {},
     ): Result {
-        val stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))
+        api.requireValidRepo(repo)
+        // 毫秒 + 随机后缀：同一秒内两次发布不碰撞（#1）
+        val stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS"))
+        val suffix = java.util.UUID.randomUUID().toString().take(4)
         val slug = draft.title.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9\\u4e00-\\u9fa5]+"), "-").trim('-').take(40).ifBlank { "note" }
-        val id = "$stamp-$slug"
-        val (_, indexRaw) = api.getIndex(repo, branch, token)
-        val existing = if (indexRaw.isBlank()) emptyList() else AnnouncementIndex.decode(indexRaw)
+        val id = "$stamp-$suffix-$slug"
+        // 先钉住 head 提交：索引与基树来自同一提交，杜绝「读旧索引 → 基于新树写入」的丢更新
         val (headSha, baseTree) = api.headCommit(repo, branch, token)
+        val indexRaw = api.getIndexAtTree(repo, token, baseTree)
+        val existing = if (indexRaw.isNullOrBlank()) emptyList() else AnnouncementIndex.decode(indexRaw)
 
         val treeEntries = ArrayList<Triple<String, String, String>>()
         val imagePaths = ArrayList<String>()
@@ -38,7 +42,7 @@ class PublisherRepository(private val api: GitHubApi = GitHubApi()) {
         val filePaths = ArrayList<AnnouncementFile>()
         draft.files.forEachIndexed { i, (name, bytes) ->
             onProgress("上传附件 ${i + 1}/${draft.files.size}")
-            val safe = name.replace(Regex("[^A-Za-z0-9._\\-\\u4e00-\\u9fa5]+"), "_")
+            val safe = name.replace(Regex("[^A-Za-z0-9._\\-\\u4e00-\\u9fa5]+"), "_").take(80).ifBlank { "file" }
             val path = "files/$id-${i + 1}-$safe"
             treeEntries += Triple(path, "100644", api.createBlob(repo, token, bytes))
             filePaths += AnnouncementFile(name, path, bytes.size.toLong())
@@ -51,7 +55,7 @@ class PublisherRepository(private val api: GitHubApi = GitHubApi()) {
             body = draft.body.trim(),
             images = imagePaths,
             files = filePaths,
-            minAppVersion = draft.minAppVersion?.takeIf { it.isNotBlank() },
+            minAppVersion = draft.minAppVersion?.trim()?.takeIf { it.isNotBlank() && Regex("^\\d+(\\.\\d+){0,3}$").matches(it) },
         )
         val nextIndex = AnnouncementIndex.encode(listOf(entry) + existing)
         treeEntries += Triple("index.json", "100644", api.createBlob(repo, token, nextIndex.toByteArray(Charsets.UTF_8)))

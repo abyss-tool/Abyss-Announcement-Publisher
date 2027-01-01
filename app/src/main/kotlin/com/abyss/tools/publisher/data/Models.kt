@@ -25,6 +25,8 @@ data class PublishDraft(
     val files: List<Pair<String, ByteArray>>,
 )
 
+private fun java.time.OffsetDateTime.withNanoSameSecond(): java.time.OffsetDateTime = withNano(0)
+
 object AnnouncementIndex {
     const val SCHEMA = "abyss-announcements-v1"
 
@@ -44,7 +46,8 @@ object AnnouncementIndex {
                     .put("minAppVersion", a.minAppVersion ?: JSONObject.NULL),
             )
         }
-        return JSONObject().put("schema", SCHEMA).put("generatedAt", java.time.OffsetDateTime.now().toString()).put("announcements", arr).toString(2)
+        val generatedAt = java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(java.time.OffsetDateTime.now().withNanoSameSecond())
+        return JSONObject().put("schema", SCHEMA).put("generatedAt", generatedAt).put("announcements", arr).toString(2)
     }
 
     /** 解析存量 index.json（新条目插到最前 = 最新优先）。 */

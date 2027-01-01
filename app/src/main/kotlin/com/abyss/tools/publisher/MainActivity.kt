@@ -83,7 +83,8 @@ private fun PublisherApp(tokenStore: TokenStore) {
     val scope = rememberCoroutineScope()
     val repo = remember { PublisherRepository() }
 
-    var token by remember { mutableStateOf(tokenStore.load() ?: "") }
+    var token by remember { mutableStateOf("") }
+    val hasSavedToken = remember { tokenStore.load() != null }
     var repoName by remember { mutableStateOf("abyss-tool/Abyss-Announcements") }
     var title by remember { mutableStateOf("") }
     var body by remember { mutableStateOf("") }
@@ -102,11 +103,42 @@ private fun PublisherApp(tokenStore: TokenStore) {
         if (c.moveToFirst() && idx >= 0) c.getString(idx) else null
     } ?: uri.lastPathSegment ?: "file"
 
+    // 读取 / 解码 / 压缩全部在 IO 线程（#1：主线程 ANR / OOM）；单文件 > 20MB 拒绝
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(9)) { uris ->
-        images = images + uris.mapNotNull { u -> readBytes(u)?.let { PickedImage(readName(u), ImageCompress.compress(it)) } }
+        scope.launch {
+            val picked = withContext(Dispatchers.IO) {
+                uris.mapNotNull { u ->
+                    try {
+                        readBytes(u)?.let { PickedImage(readName(u), ImageCompress.compress(it)) }
+                    } catch (e: Exception) {
+                        error = "配图处理失败：${e.message}"
+                        null
+                    }
+                }
+            }
+            images = images + picked
+        }
     }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        files = files + uris.mapNotNull { u -> readBytes(u)?.let { PickedFile(readName(u), it) } }
+        scope.launch {
+            val picked = withContext(Dispatchers.IO) {
+                uris.mapNotNull { u ->
+                    try {
+                        val bytes = readBytes(u) ?: return@mapNotNull null
+                        if (bytes.size > 20 * 1024 * 1024) {
+                            error = "附件超过 20MB：${readName(u)}"
+                            null
+                        } else {
+                            PickedFile(readName(u), bytes)
+                        }
+                    } catch (e: Exception) {
+                        error = "附件读取失败：${e.message}"
+                        null
+                    }
+                }
+            }
+            files = files + picked
+        }
     }
 
     Scaffold(
@@ -187,7 +219,7 @@ private fun PublisherApp(tokenStore: TokenStore) {
                 }
             }
             Button(
-                enabled = !busy && title.isNotBlank() && body.isNotBlank() && (token.isNotBlank() || tokenStore.load() != null),
+                enabled = !busy && title.isNotBlank() && body.isNotBlank() && (token.isNotBlank() || hasSavedToken),
                 onClick = {
                     val pat = token.ifBlank { tokenStore.load().orEmpty() }
                     busy = true
@@ -245,11 +277,13 @@ private fun PublisherApp(tokenStore: TokenStore) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("需要一个对内容仓有写权限的 PAT（classic: repo / fine-grained: Contents 读写），仅保存在本机 Keystore 加密存储")
+                    if (hasSavedToken) Text("已保存令牌；留空则继续使用已保存的令牌", style = MaterialTheme.typography.bodySmall)
                     OutlinedTextField(
                         value = token,
                         onValueChange = { token = it },
-                        label = { Text("ghp_… / github_pat_…") },
+                        label = { Text("输入新的 PAT（不回显已保存令牌）") },
                         singleLine = true,
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
