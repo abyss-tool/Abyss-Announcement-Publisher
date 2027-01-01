@@ -52,8 +52,11 @@ jobs:
           echo "version=$(cat version.txt)" >> "$GITHUB_OUTPUT"
 
       - name: Restore signing key (optional)
-        if: steps.gate.outputs.skip != 'true' && secrets.ABYSS_PUB_KEYSTORE_B64 != ''
-        run: echo "${{ secrets.ABYSS_PUB_KEYSTORE_B64 }}" | base64 -d > ci-keystore.jks
+        if: steps.gate.outputs.skip != 'true'
+        env:
+          KEYSTORE_B64: ${{ secrets.ABYSS_PUB_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then echo "$KEYSTORE_B64" | base64 -d > ci-keystore.jks; echo "signing key restored"; else echo "no signing key: debug-signed APK"; fi
 
       - name: Build release APK
         if: steps.gate.outputs.skip != 'true'
