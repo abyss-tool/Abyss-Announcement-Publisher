@@ -3,6 +3,47 @@
 > 这份文件记录 Abyss Sovereign 的落地进度和关键决策，便于在沙箱 / 会话丢失后接续。
 > 状态以「最近一次 CI 全绿的 main」为准。
 
+## 2027-01-03 · v2.1 —— 发布版本选择 + UI 重做
+
+### 起因（用户对 v2.0.0.5 的反馈）
+
+- 功能太少；公告没法自己选版本；
+- UI / 液态玻璃没有理解怎么设计，布局大小问题很大；
+- 没有抄到 apex-Administrator 的补丁更新、发布版本选择等核心流程。
+
+### 已完成
+
+- [x] **发布页重做**（`PublishScreen`，替代 `AnnounceScreen`）：作者公告 | 更新日志 双模式，共享「版本定位」卡
+- [x] 公告**版本定向**：全部 / 线上最新版起 / 下一版起 / 自定义 → `minAppVersion`（主 App 的 `WhatsNewStore` 只对 `currentVersion >= minAppVersion` 展示）
+- [x] **更新日志通道**（`ReleaseNotesRepository`）：读 / 写 `Abyss-Tools` 的 `docs/release-notes/v<版本>.md`，
+      发送前按 `validate_release_notes.py` 同规则体检；「下一版 · 发送即发版」/「自定义未来版 · 缓发布（[skip release]）」
+- [x] **发布通道操作**（`ChannelRepository`）：通道健康 / 差分腿索引、补发差分（`delta_repair.yml`）、
+      手动交付 auto / patch / full（`auto-release.yml`）、手动发布（`release.yml`）、安装最新版（下载 → 对账 → 安装器）
+- [x] 公告可编辑（`AnnouncementRepository.edit`）、删除走确认
+- [x] **仓库中枢**（`RepoHubSheet`）：信息 / Secrets 名单 / 最近运行 / 文件浏览 / 在线编辑 → 直推默认分支 或 新分支 + PR
+- [x] 设置：组织选择器（`user/orgs`）、启动锁定（KeyguardManager 设备凭据）、权限体检（`DiagnosticsRepository` 9 项只读探测）、令牌指引浮层
+- [x] 总览：组织脉搏 + 近 7 天成败条形、深渊工具卡（线上版本 / 下版预告 / 通道健康）、快捷操作 2×2
+- [x] **UI 设计规则落地**（`Common.kt`）：少而大的玻璃面、一条胶囊分段条 / 选择字段替代芯片墙、M3 默认字号层级、
+      同窗口玻璃浮层 `GlassSheet` / `PickerSheet` / `ConfirmDialog` 替代 M3 底部弹层、列表两行制
+- [x] `GitHubClient` 新增：`listDir` / `createBranch` / `createPull` / `createIssue` / `editRelease` / `orgMembers` / `orgSecretNames` / `repoSecretNames` / `myOrgs`
+
+### 决策
+
+| # | 决策 | 理由 |
+| --- | --- | --- |
+| 9 | 公告的「目标版本」用 `minAppVersion` 表达 | 主 App 的展示逻辑就是 `currentVersion >= minAppVersion`，不需要改内容仓契约 |
+| 10 | 「下一版」用流水线同规则计算（AppInfo > 通道则取 AppInfo，否则通道补丁号 +1） | 和 Auto Release 算出的版本一致，公告 / 日志不会写错版本 |
+| 11 | 更新日志写进 `docs/release-notes/v<版本>.md` 而不是新接口 | Auto Release 已优先读取该路径；零改动复用发布流水线 |
+| 12 | 缓发布用 `[skip release]` | 流水线已有的跳过标记；「下一版」路径不带，发送即发版 |
+| 13 | 浮层改为同窗口玻璃面 | M3 弹层是独立窗口，采不到壁纸，是上一版「玻璃没理解」的主要来源之一 |
+| 14 | 写操作继续「确认一次、只发一次」 | 组织级令牌权限大；新增的 dispatch / commit / PR 全部走 `ConfirmDialog` |
+
+### 待办 / 未验证
+
+- [ ] 真机验收：新布局在窄屏（360dp 宽）下的分段条文字是否截断；玻璃浮层在低 API 的降级表现
+- [ ] 真机验证：启动锁定在无锁屏设备上直接放行（符合预期，但需要看一眼提示文案）
+- [ ] 更新日志「发送即发版」的端到端：需要一次真实的 Auto Release 闭环观察
+
 ## 2027-01-02 · v2.0.0 —— 从公告发布器到组织控制台
 
 ### 起因

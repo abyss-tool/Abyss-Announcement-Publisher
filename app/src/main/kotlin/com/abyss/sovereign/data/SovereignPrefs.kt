@@ -62,6 +62,11 @@ object SovereignPrefs {
     }
 
     fun clearHistory(context: Context) = prefs(context).edit().remove(KEY_HISTORY).apply()
+
+    // ── 启动锁定（设备凭据 / 指纹 / 密码）──
+    private const val KEY_APP_LOCK = "app_lock"
+    fun appLock(context: Context): Boolean = prefs(context).getBoolean(KEY_APP_LOCK, false)
+    fun saveAppLock(context: Context, enabled: Boolean) = prefs(context).edit().putBoolean(KEY_APP_LOCK, enabled).apply()
 }
 
 /** GitHub 令牌的本地保存：Android Keystore AES/GCM 加密（密钥不可导出），密文落私有 prefs。 */

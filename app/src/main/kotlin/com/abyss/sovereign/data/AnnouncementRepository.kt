@@ -168,6 +168,14 @@ class AnnouncementRepository(private val api: GitHubClient) {
         return runCatching { AnnouncementIndex.decode(raw) }.getOrDefault(emptyList())
     }
 
+    /** 编辑一条公告（标题 / 正文 / 最低版本），索引与父提交钉在同一 head。 */
+    suspend fun edit(repo: String, branch: String, id: String, title: String, body: String, minAppVersion: String?): String {
+        val commit = mutateIndex(repo, branch, "announce: 编辑「$title」") { list ->
+            list.map { if (it.id == id) it.copy(title = title.trim(), body = body.trim(), minAppVersion = minAppVersion) else it }
+        }
+        return commit.htmlUrl
+    }
+
     /**
      * 删除一条公告：从 index.json 移除条目，并删除其 media / files 资源（单个原子 commit）。
      * 返回 commit 链接。

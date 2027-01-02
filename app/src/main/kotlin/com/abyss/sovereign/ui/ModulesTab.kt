@@ -123,8 +123,7 @@ fun ModulesTab(state: AppState) {
                         icon = Icons.Outlined.Extension,
                         iconTint = if (m.official) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
                         title = "${m.name} · ${m.id}",
-                        subtitle = "v${m.version} · ${m.kind} · ${m.category} · 风险 ${m.risk}" + (if (m.builtin) " · 内置" else "") + (if (m.official) " · 官方" else "") + (if (m.author.isNotBlank()) " · ${m.author}" else ""),
-                        mono = m.capabilities.take(4).joinToString(" · "),
+                        subtitle = "v${m.version} · 风险 ${m.risk}" + (if (m.official) " · 官方" else "") + (if (m.builtin) " · 内置" else "") + " · 能力 " + m.capabilities.take(3).joinToString(" / "),
                         onClick = { openUrl(context, "https://github.com/abyss-tool/Abyss-Modules/blob/main/entries/${m.id}.json") }
                     )
                     if (index < minOf(r.modules.size, limit) - 1) GlassDivider()
@@ -212,8 +211,7 @@ fun ModulesTab(state: AppState) {
                 ListRow(
                     icon = if (s.isPr) Icons.Outlined.Schema else Icons.Outlined.Extension,
                     title = (if (s.isPr) "PR" else "Issue") + " #${s.number} · ${s.title}",
-                    subtitle = "${s.user} · ${s.labels.joinToString(",") { "#$it" }.ifBlank { "无标签" }}",
-                    mono = "更新 ${relativeTime(s.updatedAt)}",
+                    subtitle = "${s.user} · 更新 ${relativeTime(s.updatedAt)} · ${s.labels.joinToString(",") { "#$it" }.ifBlank { "无标签" }}",
                     onClick = { openUrl(context, s.htmlUrl) }
                 )
                 if (index < l.data.size - 1) GlassDivider()
