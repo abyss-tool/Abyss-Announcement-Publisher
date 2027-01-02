@@ -1,16 +1,22 @@
 {
-  "versionName": "2.0.0.5",
-  "versionCode": 5,
-  "tag": "v2.0.0.5",
-  "publishedAt": "2027-01-02T15:07:51Z",
-  "releasePage": "https://github.com/abyss-tool/Abyss-Sovereign/releases/tag/v2.0.0.5",
-  "notes": "构建 2.0.0.5 · 近期合并：feat!: Abyss Sovereign —— 作者公告发布器升级为 abyss-tool 组织控制台",
-  "commitSha": "ed7cf9593e11e12f115f2185e4ae21bb94c7dffa",
+  "versionName": "2.0.0.6",
+  "versionCode": 6,
+  "tag": "v2.0.0.6",
+  "publishedAt": "2027-01-02T17:03:37Z",
+  "releasePage": "https://github.com/abyss-tool/Abyss-Sovereign/releases/tag/v2.0.0.6",
+  "notes": "构建 2.0.0.6 · 近期合并：feat: v2.1 发布版本选择 + 更新日志通道 + 液态玻璃布局重做；feat!: Abyss Sovereign —— 作者公告发布器升级为 abyss-tool 组织控制台",
+  "commitSha": "ceeaf29c884692c15bd5ded90b1f7c075e48db45",
   "signingCertSha256": "a427122375c366a1b2274219d049d12c11a7746a14d07a2eea62a014e52a44ac",
   "download": {
-    "url": "https://github.com/abyss-tool/Abyss-Sovereign/releases/download/v2.0.0.5/AbyssSovereign-v2.0.0.5-release.apk",
-    "sizeBytes": 13576840,
-    "sha256": "0e4c5de461b3c4154343ce88326b12cf2eced554bc7deaeb5fecca821a04240d"
+    "url": "https://github.com/abyss-tool/Abyss-Sovereign/releases/download/v2.0.0.6/AbyssSovereign-v2.0.0.6-release.apk",
+    "sizeBytes": 13691534,
+    "sha256": "64f113489854de234f4e32883f4c89c2082ddb1c55f4a28b2143ca7d65cc6c73"
   },
-  "patch": null
+  "patch": {
+    "fromTag": "v2.0.0.5",
+    "fromVersionCode": 5,
+    "url": "https://github.com/abyss-tool/Abyss-Sovereign/releases/download/v2.0.0.6/patch_v2.0.0.5_to_v2.0.0.6.vcdiff",
+    "sizeBytes": 12665305,
+    "sha256": "c928b2dea74b567e1139b1e9b3df4e9af3ec040228785d60963aed4e8667106a"
+  }
 }
