@@ -15,6 +15,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import org.json.JSONArray
 import org.json.JSONObject
+import org.json.JSONTokener
 import java.io.IOException
 import java.util.Base64
 import java.util.concurrent.TimeUnit
@@ -252,6 +253,65 @@ class GitHubClient(val token: String) {
         }
         return null
     }
+
+    // ── 仓库文件 / 分支 / PR / Issue / Release ──────────────────────────
+
+    /** 列目录（或取单文件元数据）；[path] 为空字符串 = 仓库根。404 → 空列表。
+     *  contents API 对目录返回数组、对文件返回对象 —— 用 JSONTokener 兼容两者。 */
+    suspend fun listDir(repo: String, ref: String, path: String): List<RepoEntry> {
+        val clean = path.trim('/')
+        val r = rawWithHeaders("GET", "repos/$repo/contents/$clean", mapOf("ref" to ref), null)
+        if (r.code == 404) return emptyList()
+        if (r.code !in 200..299) throw GitHubApiException(r.code, errorMessage(r.code, r.text, r.headers))
+        return when (val v = JSONTokener(r.text).nextValue()) {
+            is JSONArray -> v.objects().map { RepoEntry.from(it) }
+            is JSONObject -> listOf(RepoEntry.from(v))
+            else -> emptyList()
+        }
+    }
+
+    /** 新建分支（从 [fromRef] 指向的提交）。已存在 → 422 原样抛出。 */
+    suspend fun createBranch(repo: String, fromRef: String, newBranch: String): String {
+        val head = headOf(repo, fromRef)
+        send("POST", "repos/$repo/git/refs", JSONObject().put("ref", "refs/heads/$newBranch").put("sha", head))
+        return newBranch
+    }
+
+    /** 开 PR，返回 html_url。 */
+    suspend fun createPull(repo: String, title: String, head: String, base: String, body: String): String =
+        send("POST", "repos/$repo/pulls", JSONObject().put("title", title).put("head", head).put("base", base).put("body", body))
+            .json().optString("html_url")
+
+    /** 新建 Issue，返回 html_url。 */
+    suspend fun createIssue(repo: String, title: String, body: String, labels: List<String> = emptyList()): String {
+        val b = JSONObject().put("title", title).put("body", body)
+        if (labels.isNotEmpty()) b.put("labels", JSONArray(labels))
+        return send("POST", "repos/$repo/issues", b).json().optString("html_url")
+    }
+
+    /** 编辑 Release 的标题 / 说明。 */
+    suspend fun editRelease(repo: String, releaseId: Long, name: String?, body: String?) {
+        val b = JSONObject()
+        if (name != null) b.put("name", name)
+        if (body != null) b.put("body", body)
+        send("PATCH", "repos/$repo/releases/$releaseId", b)
+    }
+
+    /** 组织成员（需要 admin:org 或 Members 读权限）。 */
+    suspend fun orgMembers(org: String): List<String> =
+        getArray("orgs/$org/members", mapOf("per_page" to "100")).objects().mapNotNull { it.str("login") }
+
+    /** 组织级 Actions Secrets 名单（只有名字）。 */
+    suspend fun orgSecretNames(org: String): List<String> =
+        get("orgs/$org/actions/secrets", mapOf("per_page" to "100")).optJSONArray("secrets")?.strings().orEmpty()
+
+    /** 仓库级 Actions Secrets 名单（只有名字）。 */
+    suspend fun repoSecretNames(repo: String): List<String> =
+        get("repos/$repo/actions/secrets", mapOf("per_page" to "100")).optJSONArray("secrets")?.objects()?.mapNotNull { it.str("name") }.orEmpty()
+
+    /** 用户所属组织。 */
+    suspend fun myOrgs(): List<String> =
+        getArray("user/orgs", mapOf("per_page" to "100")).objects().mapNotNull { it.str("login") }
 
     // ── 内部 ───────────────────────────────────────────────────────────
 

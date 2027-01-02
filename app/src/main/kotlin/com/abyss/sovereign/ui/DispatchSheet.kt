@@ -1,42 +1,24 @@
 package com.abyss.sovereign.ui
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.OpenInNew
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -45,21 +27,25 @@ import com.abyss.sovereign.AppState
 import com.abyss.sovereign.OpsTab
 import com.abyss.sovereign.Screen
 import com.abyss.sovereign.data.ActionsRepository
+import com.abyss.sovereign.data.SovereignPrefs
 import com.abyss.sovereign.data.WorkflowMeta
+import com.abyss.sovereign.ui.glass.GlassButton
+import com.abyss.sovereign.ui.glass.SpacerH
+import com.abyss.sovereign.ui.glass.SpacerW
 import kotlinx.coroutines.launch
 
 /**
- * 通用「触发工作流」弹层：选仓库 → 选可手动触发的工作流 → 填 ref 与动态输入 → 确认 → 只发一次。
- * 输入表单直接按工作流 YAML 的 workflow_dispatch.inputs 渲染（choice → 芯片；boolean → 真/假；其余 → 文本框）。
- * 弹层是独立窗口，内部全部使用 Material 3 原生组件。
+ * 通用「触发工作流」玻璃浮层：选仓库（选择器）→ 选可手动触发的工作流 → 填 ref 与动态输入 → 确认 → 只发一次。
+ * 输入表单按工作流 YAML 的 workflow_dispatch.inputs 渲染（choice → 分段条；boolean → 分段条；其余 → 文本框）。
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun DispatchSheet(state: AppState, onDismiss: () -> Unit, presetRepo: String? = null) {
+    val backdrop = LocalBackdrop.current
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val repos = remember(state.repos) { state.repos.orEmpty().filter { !it.archived }.sortedBy { it.name } }
-    var repo by remember { mutableStateOf(presetRepo ?: state.opsRepo ?: repos.firstOrNull()?.fullName ?: "abyss-tool/Abyss-Tools") }
+    var repo by remember { mutableStateOf(presetRepo ?: state.opsRepo ?: SovereignPrefs.DEFAULT_TOOLS_REPO) }
+    var showRepoPicker by remember { mutableStateOf(false) }
     var workflows by remember { mutableStateOf<Load<List<WorkflowMeta>>>(Load.Idle) }
     var selected by remember { mutableStateOf<WorkflowMeta?>(null) }
     var ref by remember { mutableStateOf("main") }
@@ -77,164 +63,110 @@ fun DispatchSheet(state: AppState, onDismiss: () -> Unit, presetRepo: String? = 
                 Load.Ready(list.sortedWith(compareByDescending<WorkflowMeta> { it.dispatchable }.thenBy { it.workflow.name }))
             }, { Load.Failed(it.message ?: "读取工作流失败") })
     }
-    LaunchedEffect(selected) {
-        inputs = selected?.inputs?.associate { it.name to it.default } ?: emptyMap()
-    }
+    LaunchedEffect(selected) { inputs = selected?.inputs?.associate { it.name to it.default } ?: emptyMap() }
 
-    ModalBottomSheet(
-        onDismissRequest = { if (!submitting) onDismiss() },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = 720.dp)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            SheetTitle("触发工作流")
-            HintText("workflow_dispatch · 变更只发送一次；成功后跳到该仓运行列表")
-
-            SheetTitle("仓库")
-            Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                repos.forEach { r -> M3Chip(selected = repo == r.fullName, label = r.name, onClick = { repo = r.fullName }) }
-            }
-
-            SheetTitle("工作流")
-            when (val l = workflows) {
-                is Load.Loading, is Load.Idle -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                    Spacer(Modifier.width(10.dp))
-                    Text("读取中…", style = MaterialTheme.typography.bodySmall)
-                }
-                is Load.Failed -> Text(l.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                is Load.Ready -> {
-                    if (l.data.isEmpty()) Text("该仓库没有工作流", style = MaterialTheme.typography.bodySmall)
-                    l.data.forEach { wf ->
-                        val on = selected == wf
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (wf.dispatchable) {
-                                Icon(Icons.Outlined.Bolt, contentDescription = "可手动触发", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(8.dp))
-                            }
-                            M3Chip(
-                                selected = on,
-                                enabled = wf.dispatchable,
-                                label = wf.workflow.name + if (!wf.dispatchable) "（仅自动触发）" else "",
-                                onClick = { selected = if (on) null else wf },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-                }
-            }
-
+    GlassSheet(
+        visible = true, onDismiss = { if (!submitting) onDismiss() },
+        title = "触发工作流", subtitle = "workflow_dispatch · 变更只发送一次",
+        actions = {
             val wf = selected
-            if (wf != null) {
-                SheetTitle("参数")
-                OutlinedTextField(
-                    value = ref,
-                    onValueChange = { ref = it.trim() },
-                    label = { Text("ref（分支 / 标签 / 提交）") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                wf.inputs.forEach { input ->
-                    when {
-                        input.isChoice -> {
-                            Column {
-                                Text(input.name, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                                if (input.description.isNotBlank()) Text(input.description, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
-                                Spacer(Modifier.height(6.dp))
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    input.options.forEach { opt ->
-                                        M3Chip(selected = (inputs[input.name] ?: input.default) == opt, label = opt, onClick = { inputs = inputs + (input.name to opt) })
-                                    }
-                                }
-                            }
-                        }
-                        input.isBoolean -> {
-                            Column {
-                                Text(input.name, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                                Spacer(Modifier.height(6.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    listOf("true", "false").forEach { v ->
-                                        M3Chip(selected = (inputs[input.name] ?: input.default) == v, label = if (v == "true") "是" else "否", onClick = { inputs = inputs + (input.name to v) })
-                                    }
-                                }
-                            }
-                        }
-                        else -> OutlinedTextField(
-                            value = inputs[input.name] ?: "",
-                            onValueChange = { inputs = inputs + (input.name to it) },
-                            label = { Text(input.name + if (input.required) " *" else "") },
-                            supportingText = if (input.description.isNotBlank()) ({ Text(input.description) }) else null,
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
-                val missing = wf.inputs.filter { it.required && (inputs[it.name] ?: "").isBlank() }
-                error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-                Button(
-                    onClick = { confirming = true },
-                    enabled = !submitting && ref.isNotBlank() && missing.isEmpty(),
-                    modifier = Modifier.fillMaxWidth().height(46.dp)
-                ) {
-                    if (submitting) {
-                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.width(8.dp))
-                    }
-                    Text(if (submitting) "触发中…" else "确认触发「${wf.workflow.name}」")
-                }
-                if (missing.isNotEmpty()) Text("必填项未填：${missing.joinToString { it.name }}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+            val missing = wf?.inputs?.filter { it.required && (inputs[it.name] ?: "").isBlank() } ?: emptyList()
+            GlassButton(onClick = { openUrl(context, "https://github.com/$repo/actions") }, backdrop = backdrop, height = 46.dp, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Outlined.OpenInNew, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                SpacerW(6.dp); Text("Actions 页", color = OnBackground(), style = MaterialTheme.typography.labelLarge)
             }
-            TextButton(onClick = { openUrl(context, "https://github.com/$repo/actions") }) {
-                Icon(Icons.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("在 GitHub 打开 Actions")
+            GlassButton(
+                onClick = { confirming = true }, backdrop = backdrop, modifier = Modifier.weight(2f), height = 46.dp,
+                enabled = wf != null && !submitting && ref.isNotBlank() && missing.isEmpty(),
+                tint = MaterialTheme.colorScheme.primary, fill = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
+            ) {
+                Icon(Icons.Outlined.Bolt, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(18.dp))
+                SpacerW(6.dp)
+                Text(if (submitting) "触发中…" else "触发「${wf?.workflow?.name ?: ""}」", color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
         }
+    ) {
+        GlassSelectField(backdrop = backdrop, label = "仓库", value = repo, onClick = { showRepoPicker = true })
+        SectionTitle("工作流")
+        when (val l = workflows) {
+            is Load.Idle, is Load.Loading -> LoadLine("读取工作流…")
+            is Load.Failed -> ErrorLine(l.message)
+            is Load.Ready -> {
+                if (l.data.isEmpty()) EmptyHint("该仓库没有工作流")
+                l.data.forEach { wf ->
+                    val on = selected == wf
+                    ListRow(
+                        title = wf.workflow.name,
+                        subtitle = if (wf.dispatchable) "可手动触发" + (if (wf.inputs.isNotEmpty()) " · ${wf.inputs.size} 个输入" else "") else "仅自动触发",
+                        icon = if (wf.dispatchable) Icons.Outlined.Bolt else Icons.Outlined.OpenInNew,
+                        iconTint = if (wf.dispatchable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                        dim = !wf.dispatchable || on,
+                        onClick = { if (wf.dispatchable) selected = if (on) null else wf }
+                    )
+                    Divider()
+                }
+            }
+        }
+        val wf = selected
+        if (wf != null) {
+            SectionTitle("参数")
+            BareTextField(value = ref, onValueChange = { ref = it.trim() }, label = "ref（分支 / 标签 / 提交）", singleLine = true)
+            wf.inputs.forEach { input ->
+                when {
+                    input.isChoice -> Column {
+                        Text(input.name, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = OnBackground())
+                        if (input.description.isNotBlank()) HintText(input.description)
+                        SpacerH(6.dp)
+                        GlassSegmentBar(backdrop = backdrop, options = input.options, selected = input.options.indexOf(inputs[input.name] ?: input.default).coerceAtLeast(0), onSelect = { inputs = inputs + (input.name to input.options[it]) })
+                    }
+                    input.isBoolean -> Column {
+                        Text(input.name, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = OnBackground())
+                        SpacerH(6.dp)
+                        GlassSegmentBar(backdrop = backdrop, options = listOf("是", "否"), selected = if ((inputs[input.name] ?: input.default) == "false") 1 else 0, onSelect = { inputs = inputs + (input.name to if (it == 0) "true" else "false") })
+                    }
+                    else -> BareTextField(
+                        value = inputs[input.name] ?: "",
+                        onValueChange = { inputs = inputs + (input.name to it) },
+                        label = input.name + if (input.required) " *" else "",
+                        supporting = input.description.takeIf { it.isNotBlank() },
+                        singleLine = true
+                    )
+                }
+            }
+            val missing = wf.inputs.filter { it.required && (inputs[it.name] ?: "").isBlank() }
+            if (missing.isNotEmpty()) HintText("必填项未填：${missing.joinToString { it.name }}")
+        }
+        MessageLine(error, isError = true)
     }
+
+    PickerSheet(
+        visible = showRepoPicker, title = "选择仓库",
+        items = repos, itemTitle = { it.fullName }, itemSubtitle = { it.description.take(60) },
+        selectedItem = repos.firstOrNull { it.fullName == repo },
+        onPick = { repo = it.fullName }, onDismiss = { showRepoPicker = false }
+    )
 
     if (confirming && selected != null) {
         val wf = selected!!
-        val lines = wf.inputs.map { "  ${it.name} = ${inputs[it.name] ?: it.default.ifBlank { "（空）" }}" }
         ConfirmDialog(
             title = "触发「${wf.workflow.name}」？",
             text = buildString {
                 append(repo).append(" @ ").append(ref).append('\n')
-                append("事件 workflow_dispatch")
-                if (lines.isNotEmpty()) append('\n').append(lines.joinToString("\n"))
+                wf.inputs.forEach { append("  ").append(it.name).append(" = ").append(inputs[it.name] ?: it.default.ifBlank { "（空）" }).append('\n') }
             },
-            confirmLabel = "触发",
-            busy = submitting,
+            confirmLabel = "触发", busy = submitting,
             onDismiss = { if (!submitting) confirming = false },
             onConfirm = {
-                submitting = true
-                error = null
+                submitting = true; error = null
                 scope.launch {
-                    val r = runCatching {
-                        ActionsRepository(state.api()).dispatch(repo, wf.workflow.fileName, ref, inputs)
-                    }
-                    submitting = false
-                    confirming = false
-                    r.fold(
-                        onSuccess = {
-                            OpsCache.runs = null
-                            state.showToast("已触发：${wf.workflow.name}")
-                            state.opsRepo = repo
-                            state.opsTab = OpsTab.Runs
-                            state.screen = Screen.Ops
-                            onDismiss()
-                        },
-                        onFailure = { error = "触发失败：${it.message}" }
-                    )
+                    val r = runCatching { ActionsRepository(state.api()).dispatch(repo, wf.workflow.fileName, ref, inputs) }
+                    submitting = false; confirming = false
+                    r.fold({
+                        OpsCache.runs = null
+                        state.showToast("已触发：${wf.workflow.name}")
+                        state.opsRepo = repo; state.opsTab = OpsTab.Runs; state.screen = Screen.Ops
+                        onDismiss()
+                    }, { error = "触发失败：${it.message}" })
                 }
             }
         )

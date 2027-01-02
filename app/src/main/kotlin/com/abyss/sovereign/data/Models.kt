@@ -343,6 +343,7 @@ data class ReleaseAsset(val name: String, val size: Long, val downloadUrl: Strin
 
 data class Release(
     val repo: String,
+    val id: Long,
     val tagName: String,
     val name: String,
     val draft: Boolean,
@@ -355,6 +356,7 @@ data class Release(
     companion object {
         fun from(repo: String, o: JSONObject) = Release(
             repo = repo,
+            id = o.longOr("id"),
             tagName = o.str("tag_name").orEmpty(),
             name = o.str("name").orEmpty().ifBlank { o.str("tag_name").orEmpty() },
             draft = o.boolOr("draft"),
@@ -378,7 +380,10 @@ data class ChannelVersion(
     val apkSize: Long,
     val patchFromTag: String?,
     val patchSize: Long,
-    val commitSha: String?
+    val commitSha: String?,
+    /** 完整包下载地址与 SHA-256（安装最新版用）。 */
+    val downloadUrl: String = "",
+    val downloadSha256: String = ""
 ) {
     companion object {
         fun from(o: JSONObject): ChannelVersion {
@@ -394,7 +399,9 @@ data class ChannelVersion(
                 apkSize = download?.longOr("sizeBytes") ?: 0L,
                 patchFromTag = patch?.str("fromTag"),
                 patchSize = patch?.longOr("sizeBytes") ?: 0L,
-                commitSha = o.str("commitSha")
+                commitSha = o.str("commitSha"),
+                downloadUrl = download?.str("url").orEmpty(),
+                downloadSha256 = download?.str("sha256").orEmpty()
             )
         }
     }
@@ -459,4 +466,58 @@ data class RegistryModule(
             capabilities = o.optJSONArray("capabilities")?.strings().orEmpty()
         )
     }
+}
+
+// ── 仓库文件 / 版本工具 ────────────────────────────────────────────────────
+
+/** contents API 的一个条目（文件或目录）。 */
+data class RepoEntry(val name: String, val path: String, val type: String, val size: Long, val sha: String) {
+    val isDir: Boolean get() = type == "dir"
+
+    companion object {
+        fun from(o: JSONObject) = RepoEntry(
+            name = o.str("name").orEmpty(),
+            path = o.str("path").orEmpty(),
+            type = o.str("type").orEmpty(),
+            size = o.longOr("size"),
+            sha = o.str("sha").orEmpty()
+        )
+    }
+}
+
+/** SemVer 工具（与深渊工具发版流水线同规则：三段整数，逐段比较）。 */
+object SemVer {
+    fun parse(v: String): List<Int>? {
+        val parts = v.trim().removePrefix("v").split('.').map { it.toIntOrNull() }
+        return if (parts.size < 2 || parts.any { it == null }) null else parts.filterNotNull()
+    }
+
+    /** a > b；任一无法解析 → false。 */
+    fun gt(a: String, b: String): Boolean {
+        val pa = parse(a) ?: return false
+        val pb = parse(b) ?: return false
+        val n = maxOf(pa.size, pb.size)
+        for (i in 0 until n) {
+            val x = pa.getOrElse(i) { 0 }
+            val y = pb.getOrElse(i) { 0 }
+            if (x != y) return x > y
+        }
+        return false
+    }
+
+    fun gte(a: String, b: String): Boolean = !gt(b, a)
+
+    fun eq(a: String, b: String): Boolean = parse(a) != null && parse(a) == parse(b)
+
+    /** patch + 1（0.12.272 → 0.12.273）；解析失败 → 原样。 */
+    fun bumpPatch(v: String): String {
+        val p = parse(v)?.toMutableList() ?: return v
+        while (p.size < 3) p.add(0)
+        p[2] = p[2] + 1
+        return p.joinToString(".")
+    }
+
+    /** 与深渊工具 auto-release「Resolve next version」同规则。 */
+    fun nextVersion(appInfoVersion: String, channelVersion: String): String =
+        if (gt(appInfoVersion, channelVersion)) appInfoVersion else bumpPatch(channelVersion)
 }
