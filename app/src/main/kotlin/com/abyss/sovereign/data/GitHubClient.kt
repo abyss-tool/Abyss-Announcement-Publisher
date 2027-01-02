@@ -300,7 +300,7 @@ class GitHubClient(val token: String) {
         return when (code) {
             401 -> "令牌无效或已过期（classic 以 ghp_ 开头 / fine-grained 以 github_pat_ 开头，注意别混入空格）$suffix"
             403 -> if (remaining == 0) {
-                "API 配额已用尽，约 ${resetIn?.div(60) ?: "?} 分钟后恢复"
+                "API 配额已用尽，约 ${resetIn?.div(60) ?: "?"} 分钟后恢复"
             } else {
                 "权限不足：令牌缺少该操作所需的 scope，或组织 / 仓库未授权此令牌$suffix"
             }

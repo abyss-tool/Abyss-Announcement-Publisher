@@ -360,7 +360,7 @@ fun AnnounceScreen(state: AppState) {
                                 selected = false,
                                 label = "${f.name.take(22)}（${formatBytes(f.file.length())}）",
                                 onClick = { state.draftFiles = state.draftFiles - f; f.file.delete() },
-                                icon = Icons.Outlined.Close
+                                icon = Icons.Filled.Close
                             )
                         }
                     }
