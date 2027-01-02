@@ -1,6 +1,23 @@
-*.iml
+# Gradle
 .gradle/
 build/
+app/build/
 local.properties
-ci-keystore.jks
+
+# IDE
 .idea/
+*.iml
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# 签名密钥（走 GitHub Secrets；本地开发可放置 keystore.jks 于仓库根）
+/ci-keystore.jks
+/keystore.jks
+*.jks
+*.keystore
+
+# 本地脚本输出
+*.log
