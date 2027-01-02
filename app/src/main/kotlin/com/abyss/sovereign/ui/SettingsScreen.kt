@@ -118,6 +118,12 @@ private fun BackgroundCard(state: AppState) {
     var current by remember { mutableStateOf(state.bgStyle) }
     var importing by remember { mutableStateOf(false) }
 
+    fun pick(style: BackgroundStyle) {
+        current = style
+        state.bgStyle = style
+        SovereignPrefs.saveBackgroundStyle(context, style.key)
+    }
+
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         importing = true
@@ -126,12 +132,6 @@ private fun BackgroundCard(state: AppState) {
             importing = false
             if (ok) pick(BackgroundStyle.Image) else Toast.makeText(context, "图片导入失败 —— 换一张试试", Toast.LENGTH_SHORT).show()
         }
-    }
-
-    fun pick(style: BackgroundStyle) {
-        current = style
-        state.bgStyle = style
-        SovereignPrefs.saveBackgroundStyle(context, style.key)
     }
 
     GlassCard(backdrop = backdrop, modifier = Modifier.fillMaxWidth()) {

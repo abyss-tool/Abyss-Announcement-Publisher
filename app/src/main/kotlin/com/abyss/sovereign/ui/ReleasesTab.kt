@@ -45,6 +45,7 @@ import com.abyss.sovereign.data.Release
 import com.abyss.sovereign.data.ReleaseRepository
 import com.abyss.sovereign.data.SovereignPrefs
 import com.abyss.sovereign.data.relativeTime
+import com.abyss.sovereign.data.strings
 import com.abyss.sovereign.ui.glass.GlassButton
 import com.abyss.sovereign.ui.glass.GlassCard
 import com.abyss.sovereign.ui.glass.GlassDivider

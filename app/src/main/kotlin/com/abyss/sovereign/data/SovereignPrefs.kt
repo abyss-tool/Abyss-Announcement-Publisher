@@ -2,6 +2,7 @@ package com.abyss.sovereign.data
 
 import android.content.Context
 import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 
 /**
@@ -56,7 +57,7 @@ object SovereignPrefs {
     fun addHistory(context: Context, item: HistoryItem) {
         val next = (history(context) + item).takeLast(40)
         val arr = JSONArray()
-        next.forEach { arr.put(org.json.JSONObject().put("timeMs", it.timeMs).put("kind", it.kind).put("title", it.title).put("ok", it.ok).put("url", it.url ?: JSONObject.NULL)) }
+        next.forEach { arr.put(JSONObject().put("timeMs", it.timeMs).put("kind", it.kind).put("title", it.title).put("ok", it.ok).put("url", it.url ?: JSONObject.NULL)) }
         prefs(context).edit().putString(KEY_HISTORY, arr.toString()).apply()
     }
 
