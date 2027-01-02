@@ -487,7 +487,10 @@ data class RepoEntry(val name: String, val path: String, val type: String, val s
 
 /** SemVer 工具（与深渊工具发版流水线同规则：三段整数，逐段比较）。 */
 object SemVer {
-    fun parse(v: String): List<Int>? = v.trim().removePrefix("v").split('.').map { it.toIntOrNull() }.let { if (it.size < 2 || it.any { x -> x == null }) null else it }
+    fun parse(v: String): List<Int>? {
+        val parts = v.trim().removePrefix("v").split('.').map { it.toIntOrNull() }
+        return if (parts.size < 2 || parts.any { it == null }) null else parts.filterNotNull()
+    }
 
     /** a > b；任一无法解析 → false。 */
     fun gt(a: String, b: String): Boolean {

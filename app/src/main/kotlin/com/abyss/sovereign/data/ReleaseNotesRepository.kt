@@ -65,8 +65,8 @@ class ReleaseNotesRepository(private val api: GitHubClient) {
         if (cleaned.size > MAX_BULLETS) problems += "要点最多 ${MAX_BULLETS} 条（当前 ${cleaned.size}）"
         if (text.length < 20) problems += "总字数不足 20 字"
         if (text.length > 4000) problems += "总字数超过 4000 字"
-        PLACEHOLDERS.firstOrNull { it.containsMatchIn(text) }?.let { problems += "含占位符「${it.value}」" }
-        NOISE.firstOrNull { it.containsMatchIn(text) }?.let { problems += "含自动合并信息（${it.value}），请改写为用户可感知的变更" }
+        PLACEHOLDERS.firstOrNull { it.containsMatchIn(text) }?.let { problems += "含占位符「${it.pattern}」" }
+        NOISE.firstOrNull { it.containsMatchIn(text) }?.let { problems += "含自动合并信息（${it.pattern}），请改写为用户可感知的变更" }
         if (cleaned.any { b -> BREAKING.any { b.contains(it, ignoreCase = true) } }) {
             val first = cleaned.firstOrNull().orEmpty()
             if (BREAKING.none { first.contains(it, ignoreCase = true) }) problems += "含破坏性变更关键词时，第一条要点必须以「BREAKING」开头"

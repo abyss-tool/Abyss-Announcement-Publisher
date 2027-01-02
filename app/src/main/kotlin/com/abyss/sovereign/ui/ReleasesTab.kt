@@ -259,7 +259,7 @@ private fun ReleaseDetailSheet(state: AppState, release: Release, onDismiss: () 
                     onClick = {
                         busy = true
                         scope.launch {
-                            runCatching { state.api().editRelease(release.repo, release.id, body) }
+                            runCatching { state.api().editRelease(release.repo, release.id, name = null, body = body) }
                                 .fold({ message = "说明已更新"; editing = false; onChanged() }, { message = "失败：${it.message}" })
                             busy = false
                         }

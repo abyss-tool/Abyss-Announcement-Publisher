@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.abyss.sovereign.AppState
+import com.abyss.sovereign.OpsTab
 import com.abyss.sovereign.ui.glass.GlassBanner
 import com.abyss.sovereign.ui.glass.GlassCard
 import com.abyss.sovereign.ui.glass.GlassEntrance

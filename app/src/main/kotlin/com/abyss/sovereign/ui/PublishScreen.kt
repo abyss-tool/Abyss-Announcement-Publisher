@@ -181,7 +181,7 @@ fun PublishScreen(state: AppState) {
     val bullets = remember(state.notesDraft) { state.notesDraft.lines().map { it.trim().removePrefix("- ").removePrefix("* ") }.filter { it.isNotEmpty() } }
     val problems = remember(bullets) { ReleaseNotesRepository(state.api()).validate(bullets) }
     val notesTarget = state.notesTargetMode
-    val notesVersion = if (notesTarget == 0) position?.nextVersion else state.notesCustomVersion.trim()
+    val notesVersion: String = (if (notesTarget == 0) position?.nextVersion else state.notesCustomVersion.trim()).orEmpty()
     val notesDeferred = notesTarget == 1
 
     Column(

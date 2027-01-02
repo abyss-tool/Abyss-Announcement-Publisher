@@ -539,7 +539,7 @@ fun GlassSheet(
                 exit = slideOutVertically { it }
             ) {
                 GlassPanel(backdrop = backdrop, modifier = Modifier.fillMaxWidth().fillMaxHeight(0.92f), cornerRadius = 30.dp) {
-                    Column(Modifier.fillMaxSize().clickable(interactionSource = sink, indication = null) {}) {
+                    Column(Modifier.fillMaxSize().clickable(interactionSource = sink, indication = null, onClick = {})) {
                         Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 12.dp, top = 14.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = OnBackground())
@@ -625,7 +625,7 @@ fun ConfirmDialog(
     OverlayScope {
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.42f)).clickable(interactionSource = sink, indication = null) { if (!busy) onDismiss() }, contentAlignment = Alignment.Center) {
         GlassPanel(backdrop = backdrop, modifier = Modifier.padding(horizontal = 28.dp).fillMaxWidth(), cornerRadius = 26.dp) {
-            Column(Modifier.padding(22.dp).clickable(interactionSource = sink, indication = null)) {
+            Column(Modifier.padding(22.dp).clickable(interactionSource = sink, indication = null, onClick = {})) {
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = OnBackground())
                 SpacerH(8.dp)
                 Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
