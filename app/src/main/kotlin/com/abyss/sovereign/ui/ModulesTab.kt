@@ -160,7 +160,7 @@ fun ModulesTab(state: AppState) {
         when {
             RegistrySignFlow.running -> Column {
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    CircularProgressIndicator(modifier = androidx.compose.foundation.layout.size(18.dp), strokeWidth = 2.dp)
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                     SpacerW(10.dp)
                     Text(RegistrySignFlow.progress.ifBlank { "进行中…" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onBackground)
                 }
@@ -173,12 +173,12 @@ fun ModulesTab(state: AppState) {
                 GlassButton(onClick = { confirm = true }, backdrop = backdrop, height = 42.dp) { Text("重试", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface) }
             }
             RegistrySignFlow.result != null -> {
-                Icon(Icons.Outlined.Schema, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = androidx.compose.foundation.layout.size(18.dp))
+                Icon(Icons.Outlined.Schema, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                 SpacerH(4.dp)
                 Text(RegistrySignFlow.result.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 SpacerH(8.dp)
                 GlassButton(onClick = { openUrl(context, "https://github.com/$modulesRepo/commits/main") }, backdrop = backdrop, height = 42.dp) {
-                    Icon(Icons.Outlined.OpenInNew, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = androidx.compose.foundation.layout.size(16.dp))
+                    Icon(Icons.Outlined.OpenInNew, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
                     SpacerW(6.dp)
                     Text("查看提交历史", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
                 }
@@ -193,7 +193,7 @@ fun ModulesTab(state: AppState) {
                     tint = MaterialTheme.colorScheme.primary,
                     fill = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
                 ) {
-                    Icon(Icons.Outlined.Schema, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = androidx.compose.foundation.layout.size(18.dp))
+                    Icon(Icons.Outlined.Schema, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(18.dp))
                     SpacerW(6.dp)
                     Text("重签并回写", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.SemiBold)
                 }
@@ -223,7 +223,7 @@ fun ModulesTab(state: AppState) {
         SpacerH(6.dp)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             GlassButton(onClick = { openUrl(context, "https://github.com/$modulesRepo/actions") }, backdrop = backdrop, height = 40.dp) {
-                Icon(Icons.Outlined.OpenInNew, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = androidx.compose.foundation.layout.size(16.dp))
+                Icon(Icons.Outlined.OpenInNew, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
                 SpacerW(6.dp)
                 Text("Actions", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
             }
